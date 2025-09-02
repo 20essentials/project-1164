@@ -1,0 +1,469 @@
+---
+import { baseUrl } from '@/utils/functions';
+const srcImage = baseUrl('/assets/f44.avif');
+---
+
+<div class='content'>
+  <div class='loading'>Loading</div>
+  <div class='trigger'></div>
+  <div class='section'>
+    <h1>Airplanes.</h1>
+    <h3>The beginners guide.</h3>
+    <p>You've probably forgotten what these are.</p>
+    <!-- 		<div class="phonetic">/ ˈɛərˌpleɪn /</div> -->
+    <div class='scroll-cta'>Scroll</div>
+  </div>
+
+  <div class='section right'>
+    <h2>They're kinda like buses...</h2>
+  </div>
+
+  <div class='ground-container'>
+    <div class='parallax ground'></div>
+    <div class='section right'>
+      <h2>..except they leave the ground.</h2>
+      <p>Saaay what!?.</p>
+    </div>
+
+    <div class='section'>
+      <h2>They fly through the sky.</h2>
+      <p>For realsies!</p>
+    </div>
+
+    <div class='section right'>
+      <h2>Defying all known physical laws.</h2>
+      <p>It's actual magic!</p>
+    </div>
+    <div class='parallax clouds'></div>
+  </div>
+
+  <div class='blueprint'>
+    <svg width='100%' height='100%' viewBox='0 0 100 100'>
+      <line id='line-length' x1='10' y1='80' x2='90' y2='80' stroke-width='0.5'
+      ></line>
+      <path
+        id='line-wingspan'
+        d='M10 50, L40 35, M60 35 L90 50'
+        stroke-width='0.5'></path>
+      <circle
+        id='circle-phalange'
+        cx='60'
+        cy='60'
+        r='15'
+        fill='transparent'
+        stroke-width='0.5'></circle>
+    </svg>
+    <div class='section dark'>
+      <h2>The facts and figures.</h2>
+      <p>Lets get into the nitty gritty...</p>
+    </div>
+    <div class='section dark length'>
+      <h2>Length.</h2>
+      <p>Long.</p>
+    </div>
+    <div class='section dark wingspan'>
+      <h2>Wing Span.</h2>
+      <p>I dunno, longer than a cat probably.</p>
+    </div>
+    <div class='section dark phalange'>
+      <h2>Left Phalange</h2>
+      <p>Missing</p>
+    </div>
+    <div class='section dark'>
+      <h2>Engines</h2>
+      <p>Turbine funtime</p>
+    </div>
+    <!-- 		<div class="section"></div> -->
+  </div>
+  <div class='sunset'>
+    <div class='section'></div>
+    <div class='section end'>
+      <h2>Fin.</h2>
+    </div>
+  </div>
+</div>
+
+<script>
+  //@ts-nocheck
+  
+  import * as THREE from 'three';
+  import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+  import gsap from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  import { DrawSVGPlugin } from 'gsap/DrawSVGPlugin';
+  import { baseUrl } from '@/utils/functions';
+
+  gsap.registerPlugin(ScrollTrigger, DrawSVGPlugin);
+
+
+  // ---------------- Scene ----------------
+  class Scene {
+    renderer: THREE.WebGLRenderer;
+    scene: THREE.Scene;
+    light: THREE.PointLight;
+    softLight: THREE.AmbientLight;
+    modelGroup: THREE.Group;
+    views: { bottom: number; height: number; camera?: THREE.PerspectiveCamera }[];
+    w: number;
+    h: number;
+
+    constructor(model: THREE.Object3D) {
+      this.views = [
+        { bottom: 0, height: 1 },
+        { bottom: 0, height: 0 }
+      ];
+
+      this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      this.renderer.setSize(window.innerWidth, window.innerHeight);
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.renderer.setPixelRatio(window.devicePixelRatio);
+      document.body.appendChild(this.renderer.domElement);
+
+      this.scene = new THREE.Scene();
+
+      this.views.forEach((view, ii) => {
+        const camera = new THREE.PerspectiveCamera(
+          45,
+          window.innerWidth / window.innerHeight,
+          1,
+          2000
+        );
+        camera.position.set(0, 0, 180);
+        camera.layers.disableAll();
+        camera.layers.enable(ii);
+        camera.lookAt(new THREE.Vector3(0, 5, 0));
+        view.camera = camera;
+      });
+
+      this.light = new THREE.PointLight(0xffffff, 0.75);
+      this.light.position.set(70, -20, 150);
+      this.scene.add(this.light);
+
+      this.softLight = new THREE.AmbientLight(0xffffff, 1.5);
+      this.scene.add(this.softLight);
+
+      const edges = new THREE.EdgesGeometry(
+        (model.children[0] as THREE.Mesh).geometry
+      );
+      const line = new THREE.LineSegments(edges);
+      line.material.depthTest = false;
+      line.material.transparent = true;
+      line.material.opacity = 0.5;
+      line.position.set(0.5, 0.2, -1);
+
+      this.modelGroup = new THREE.Group();
+      model.layers.set(0);
+      line.layers.set(1);
+
+      this.modelGroup.add(model);
+      this.modelGroup.add(line);
+      this.scene.add(this.modelGroup);
+
+      this.onResize();
+      window.addEventListener('resize', this.onResize);
+    }
+
+    render = () => {
+      this.views.forEach(view => {
+        const camera = view.camera!;
+        const bottom = Math.floor(this.h * view.bottom);
+        const height = Math.floor(this.h * view.height);
+
+        this.renderer.setViewport(0, 0, this.w, this.h);
+        this.renderer.setScissor(0, bottom, this.w, height);
+        this.renderer.setScissorTest(true);
+
+        camera.aspect = this.w / this.h;
+        this.renderer.render(this.scene, camera);
+      });
+    };
+
+    onResize = () => {
+      this.w = window.innerWidth;
+      this.h = window.innerHeight;
+      this.views.forEach(view => {
+        const camera = view.camera!;
+        const camZ = (screen.width - this.w) / 3;
+        camera.position.z = camZ < 180 ? 180 : camZ;
+        camera.updateProjectionMatrix();
+      });
+      this.renderer.setSize(this.w, this.h);
+      this.render();
+    };
+  }
+
+  // ---------------- Load Model ----------------
+  function loadModel() {
+    gsap.set('#line-length', { drawSVG: 0 });
+    gsap.set('#line-wingspan', { drawSVG: 0 });
+    gsap.set('#circle-phalange', { drawSVG: 0 });
+
+    let object: THREE.Object3D;
+
+    const manager = new THREE.LoadingManager(() => setupAnimation(object));
+    manager.onProgress = (item, loaded, total) =>
+      console.log(item, loaded, total);
+
+    const loader = new OBJLoader(manager);
+    loader.load(baseUrl('/assets/1405+Plane_1.obj'), obj => {
+      object = obj;
+      object.traverse(child => {
+        if ((child as THREE.Mesh).material) {
+          (child as THREE.Mesh).material = new THREE.MeshPhongMaterial({
+            color: 0x171511,
+            specular: 0xd0cbc7,
+            shininess: 5,
+            flatShading: true
+          });
+        }
+      });
+    });
+  }
+
+  // ---------------- Setup Animation ----------------
+  function setupAnimation(model: THREE.Object3D) {
+    const scene = new Scene(model);
+    const plane = scene.modelGroup;
+    const tau = Math.PI * 2;
+
+    gsap.fromTo(
+      'canvas',
+      { x: '50%', autoAlpha: 0 },
+      { duration: 1, x: '0%', autoAlpha: 1 }
+    );
+    gsap.to('.loading', { autoAlpha: 0 });
+    gsap.to('.scroll-cta', { opacity: 1 });
+    gsap.set('svg', { autoAlpha: 1 });
+
+    gsap.set(plane.rotation, { y: tau * -0.25 });
+    gsap.set(plane.position, { x: 80, y: -32, z: -60 });
+
+    scene.render();
+
+    const sectionDuration = 1;
+
+    // ScrollTrigger animations
+    gsap.fromTo(
+      scene.views[1],
+      { height: 1, bottom: 0 },
+      {
+        height: 0,
+        bottom: 1,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: '.blueprint',
+          scrub: true,
+          start: 'bottom bottom',
+          end: 'bottom top'
+        }
+      }
+    );
+
+    gsap.fromTo(
+      scene.views[1],
+      { height: 0, bottom: 0 },
+      {
+        height: 1,
+        bottom: 0,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: '.blueprint',
+          scrub: true,
+          start: 'top bottom',
+          end: 'top top'
+        }
+      }
+    );
+
+    gsap.to('.ground', {
+      y: '30%',
+      scrollTrigger: {
+        trigger: '.ground-container',
+        scrub: true,
+        start: 'top bottom',
+        end: 'bottom top'
+      }
+    });
+    gsap.from('.clouds', {
+      y: '25%',
+      scrollTrigger: {
+        trigger: '.ground-container',
+        scrub: true,
+        start: 'top bottom',
+        end: 'bottom top'
+      }
+    });
+
+    gsap.to('#line-length', {
+      drawSVG: 100,
+      scrollTrigger: {
+        trigger: '.length',
+        scrub: true,
+        start: 'top bottom',
+        end: 'top top'
+      }
+    });
+    gsap.to('#line-wingspan', {
+      drawSVG: 100,
+      scrollTrigger: {
+        trigger: '.wingspan',
+        scrub: true,
+        start: 'top 25%',
+        end: 'bottom 50%'
+      }
+    });
+    gsap.to('#circle-phalange', {
+      drawSVG: 100,
+      scrollTrigger: {
+        trigger: '.phalange',
+        scrub: true,
+        start: 'top 50%',
+        end: 'bottom 100%'
+      }
+    });
+
+    gsap.to('#line-length', {
+      opacity: 0,
+      drawSVG: 0,
+      scrollTrigger: {
+        trigger: '.length',
+        scrub: true,
+        start: 'top top',
+        end: 'bottom top'
+      }
+    });
+    gsap.to('#line-wingspan', {
+      opacity: 0,
+      drawSVG: 0,
+      scrollTrigger: {
+        trigger: '.wingspan',
+        scrub: true,
+        start: 'top top',
+        end: 'bottom top'
+      }
+    });
+    gsap.to('#circle-phalange', {
+      opacity: 0,
+      drawSVG: 0,
+      scrollTrigger: {
+        trigger: '.phalange',
+        scrub: true,
+        start: 'top top',
+        end: 'bottom top'
+      }
+    });
+
+    // Timeline animations
+    const tl = gsap.timeline({
+      onUpdate: scene.render,
+      scrollTrigger: {
+        trigger: '.content',
+        scrub: true,
+        start: 'top top',
+        end: 'bottom bottom'
+      },
+      defaults: { duration: sectionDuration, ease: 'power2.inOut' }
+    });
+    let delay = 0;
+
+    tl.to('.scroll-cta', { duration: 0.25, opacity: 0 }, delay);
+    tl.to(plane.position, { x: -10, ease: 'power1.in' }, delay);
+
+    delay += sectionDuration;
+
+    tl.to(
+      plane.rotation,
+      { x: tau * 0.25, y: 0, z: -tau * 0.05, ease: 'power1.inOut' },
+      delay
+    );
+    tl.to(plane.position, { x: -40, y: 0, z: -60, ease: 'power1.inOut' }, delay);
+
+    delay += sectionDuration;
+
+    tl.to(
+      plane.rotation,
+      { x: tau * 0.25, y: 0, z: tau * 0.05, ease: 'power3.inOut' },
+      delay
+    );
+    tl.to(plane.position, { x: 40, y: 0, z: -60, ease: 'power2.inOut' }, delay);
+
+    delay += sectionDuration;
+
+    tl.to(
+      plane.rotation,
+      { x: tau * 0.2, y: 0, z: -tau * 0.1, ease: 'power3.inOut' },
+      delay
+    );
+    tl.to(plane.position, { x: -40, y: 0, z: -30, ease: 'power2.inOut' }, delay);
+
+    delay += sectionDuration;
+
+    tl.to(plane.rotation, { x: 0, z: 0, y: tau * 0.25 }, delay);
+    tl.to(plane.position, { x: 0, y: -10, z: 50 }, delay);
+
+    delay += sectionDuration * 2;
+
+    tl.to(
+      plane.rotation,
+      { x: tau * 0.25, y: tau * 0.5, z: 0, ease: 'power4.inOut' },
+      delay
+    );
+    tl.to(plane.position, { z: 30, ease: 'power4.inOut' }, delay);
+
+    delay += sectionDuration;
+
+    tl.to(
+      plane.rotation,
+      { x: tau * 0.25, y: tau * 0.5, z: 0, ease: 'power4.inOut' },
+      delay
+    );
+    tl.to(plane.position, { z: 60, x: 30, ease: 'power4.inOut' }, delay);
+
+    delay += sectionDuration;
+
+    tl.to(
+      plane.rotation,
+      { x: tau * 0.35, y: tau * 0.75, z: tau * 0.6, ease: 'power4.inOut' },
+      delay
+    );
+    tl.to(plane.position, { z: 100, x: 20, y: 0, ease: 'power4.inOut' }, delay);
+
+    delay += sectionDuration;
+
+    tl.to(
+      plane.rotation,
+      { x: tau * 0.15, y: tau * 0.85, z: -tau * 0, ease: 'power1.in' },
+      delay
+    );
+    tl.to(plane.position, { z: -150, x: 0, y: 0, ease: 'power1.inOut' }, delay);
+
+    delay += sectionDuration;
+
+    tl.to(
+      plane.rotation,
+      {
+        duration: sectionDuration,
+        x: -tau * 0.05,
+        y: tau,
+        z: -tau * 0.1,
+        ease: 'none'
+      },
+      delay
+    );
+    tl.to(
+      plane.position,
+      { duration: sectionDuration, x: 0, y: 30, z: 320, ease: 'power1.in' },
+      delay
+    );
+
+    tl.to(
+      scene.light.position,
+      { duration: sectionDuration, x: 0, y: 0, z: 0 },
+      delay
+    );
+  }
+
+  // ---------------- Run ----------------
+  loadModel();
+</script>
